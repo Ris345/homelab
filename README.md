@@ -13,9 +13,27 @@ that mirrors a managed cluster (like EKS) once you reach the workload layer.
 - SSH access with a public key already in `~/.ssh/authorized_keys`
 - At least 4 GB RAM, 20 GB disk, x86_64 or arm64 CPU
 
-## Bootstrap order
+## Two workflows: local test vs. real host
 
-Run these from your Mac, in order. Each script is idempotent — safe to re-run.
+The repo supports both. The same `manifests/base/` YAML applies to either —
+only the cluster underneath differs.
+
+### A) Local test (this machine, k3d in Docker)
+
+Use this to validate manifests before the Ubuntu laptop exists. Requires
+Docker (Desktop / OrbStack / colima), `k3d`, and `kubeconform`:
+
+```
+brew install k3d kubeconform
+make lint          # schema-check YAML, no cluster needed
+make local-up      # k3d cluster pinned to the same k3s version
+make status
+make apply
+curl localhost:30080
+make local-down
+```
+
+### B) Real host (future Ubuntu laptop over SSH)
 
 1. Copy `.env.example` to `.env` and fill in `HOST_IP` and `SSH_USER`.
 2. `make bootstrap` — SSHes to the host and runs the prepare + install scripts.
