@@ -1,53 +1,59 @@
 # homelab
 
-Single-node Kubernetes homelab on a laptop running Ubuntu Server LTS, using
-[k3s](https://k3s.io) — a lightweight, CNCF-conformant Kubernetes distribution.
+Single-node [k3s](https://k3s.io) cluster for self-hosted workloads, managed
+from a separate controller machine over SSH. Manifests are plain YAML applied
+with `kubectl`.
 
-The goal is to learn Kubernetes end-to-end on real hardware, with a workflow
-that mirrors a managed cluster (like EKS) once you reach the workload layer.
+## Requirements
 
-## Host requirements
+- **Host:** Ubuntu Server 24.04 LTS, 4 GB RAM, 20 GB disk, static LAN IP.
+- **Controller:** any machine with `kubectl`, `make`, and SSH key access to the host.
+- **Local testing (optional):** Docker, `k3d`, `kubeconform`.
 
-- A spare laptop with Ubuntu Server 24.04 LTS freshly installed
-- Static LAN IP (set via your router's DHCP reservation, not on the host)
-- SSH access with a public key already in `~/.ssh/authorized_keys`
-- At least 4 GB RAM, 20 GB disk, x86_64 or arm64 CPU
+## Version pinning
 
-## Two workflows: local test vs. real host
+| Component | Version |
+|---|---|
+| k3s       | `v1.37.4+k3s1` (local image tag: `v1.37.4-k3s1`) |
+| nginx     | `nginx:1.27-alpine` |
 
-The repo supports both. The same `manifests/base/` YAML applies to either —
-only the cluster underneath differs.
+Bump versions in `bootstrap/02-install-k3s.sh` and `bootstrap/00-local-test-cluster.sh` together.
 
-### A) Local test (this machine, k3d in Docker)
+## Usage
 
-Use this to validate manifests before the Ubuntu laptop exists. Requires
-Docker (Desktop / OrbStack / colima), `k3d`, and `kubeconform`:
+### Remote host
 
 ```
-brew install k3d kubeconform
-make lint          # schema-check YAML, no cluster needed
-make local-up      # k3d cluster pinned to the same k3s version
+cp .env.example .env            # set HOST_IP, SSH_USER
+make bootstrap                  # host prep + k3s install over SSH
+make kubeconfig                 # pull kubeconfig, rewrite server IP
+export KUBECONFIG=$PWD/kubeconfig
+make apply
 make status
+```
+
+### Local cluster (k3d)
+
+```
+make lint                       # schema-check manifests
+make local-up                   # k3d cluster, switches kubectl context
 make apply
 curl localhost:30080
 make local-down
 ```
 
-### B) Real host (future Ubuntu laptop over SSH)
+## Layout
 
-1. Copy `.env.example` to `.env` and fill in `HOST_IP` and `SSH_USER`.
-2. `make bootstrap` — SSHes to the host and runs the prepare + install scripts.
-3. `make kubeconfig` — pulls `/etc/rancher/k3s/k3s.yaml` to `./kubeconfig` and
-   rewrites the server address from `127.0.0.1` to `HOST_IP`.
-4. `export KUBECONFIG=$PWD/kubeconfig && make status` — verify the node is Ready.
-5. `make apply` — apply the sample `manifests/base/` (namespace + nginx).
+```
+bootstrap/     Idempotent shell scripts for host prep, install, and local testing.
+manifests/     Plain-YAML Kubernetes objects applied with kubectl.
+docs/          Architecture notes.
+Makefile       Thin wrapper around scripts and kubectl.
+```
 
-## Later phases (not in this repo yet)
+## Scope
 
-- Helm for packaged apps
-- GitOps (Flux or ArgoCD) so `git push` = deploy
-- Monitoring (Prometheus + Grafana) and log aggregation
-- CI for manifest linting (kubeconform, kube-linter)
-- Ingress + TLS (Traefik ships with k3s; add cert-manager later)
+In scope: cluster bootstrap, workload manifests, local parity for testing.
 
-Keep this repo minimal until you've internalised the core objects.
+Out of scope for now: Helm, GitOps (Flux / Argo CD), Ingress + TLS,
+monitoring, log aggregation, CI. Add when a workload needs them.
