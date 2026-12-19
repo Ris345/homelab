@@ -1,0 +1,6 @@
+# A Namespace is a logical partition inside the cluster. Keeping workloads
+# out of `default` makes RBAC, quotas and cleanup straightforward later.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: homelab

@@ -1,0 +1,27 @@
+# A Deployment manages a ReplicaSet, which manages Pods. You declare the
+# desired state (2 nginx replicas) and the controller reconciles toward it —
+# the same control-loop pattern used across every Kubernetes object.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx
+  namespace: homelab
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: nginx
+  template:
+    metadata:
+      labels:
+        app: nginx
+    spec:
+      containers:
+        - name: nginx
+          # Pin the image tag — `latest` makes rollouts non-deterministic.
+          image: nginx:1.27-alpine
+          ports:
+            - containerPort: 80
+          resources:
+            requests: { cpu: "50m", memory: "32Mi" }
+            limits:   { cpu: "200m", memory: "128Mi" }

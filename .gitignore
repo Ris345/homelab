@@ -1,0 +1,8 @@
+# Never commit secrets, local env, or the kubeconfig (it embeds a bearer token).
+.env
+kubeconfig
+*.key
+*.pem
+*.pfx
+*.p12
+secrets/
