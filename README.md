@@ -32,6 +32,18 @@ make apply
 make status
 ```
 
+### Adding nodes
+
+The first server runs with embedded etcd, so the cluster can grow to a
+3-server HA control plane plus worker agents without re-bootstrapping.
+
+```
+make join-server NEW_HOST=192.168.1.11   # control-plane HA (use 1 or 3, not 2)
+make join-agent  NEW_HOST=192.168.1.21   # workload capacity
+```
+
+See `docs/architecture.md` for the target topology and HA tiers.
+
 ### Local cluster (k3d)
 
 ```

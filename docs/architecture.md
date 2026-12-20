@@ -32,6 +32,44 @@ Kubernetes API. Anything you learn here transfers.
 Your apps, declared as YAML under `manifests/`. `make apply` reconciles
 cluster state toward those files. Later this is where GitOps hooks in.
 
+## Node roles and target topology
+
+k3s nodes come in two roles. You pick a role per machine at install time.
+
+| Role    | Runs | How to install |
+|---------|------|----------------|
+| server (first)       | API server, scheduler, controller-manager, embedded etcd, kubelet, workloads | `02-install-k3s.sh` (uses `--cluster-init`) |
+| server (joining)     | Same as above; joins etcd quorum                                             | `04-join-server.sh` |
+| agent                | kubelet + workloads only — no control plane                                  | `05-join-agent.sh` |
+
+**Target topology for failure tolerance:**
+
+```
+     +-----------+   +-----------+   +-----------+
+     | server 1  |   | server 2  |   | server 3  |    etcd quorum (3 nodes)
+     +-----+-----+   +-----+-----+   +-----+-----+    tolerates 1 failure
+           \               |               /
+            \______________|______________/
+                           |
+                   +-------+-------+
+                   |   agents...   |   schedulable workload capacity
+                   +---------------+
+```
+
+Two tiers of HA, which you add independently:
+
+- **Workload HA** — one server + ≥2 agents. If an agent dies, the control
+  plane reschedules its pods onto surviving nodes. Simple and cheap; the
+  control plane is still a single point of failure.
+- **Control-plane HA** — three servers running embedded etcd. The cluster
+  API stays up if any one server dies. Requires an **odd** number of
+  servers (etcd needs a majority for quorum) and **low-latency network**
+  between them (wired ethernet, not WiFi).
+
+A single stable API endpoint across three servers normally comes from a
+TCP load balancer or virtual IP (keepalived) in front of `:6443`. Until
+that's set up, the kubeconfig can point at any one server address.
+
 ## Mapping k3s → EKS
 
 | Concern         | k3s (this repo)                | EKS                           |

@@ -10,11 +10,15 @@ set -euo pipefail
 # To bump: check https://github.com/k3s-io/k3s/releases/latest and update here.
 K3S_VERSION="v1.37.4+k3s1"
 
-# --write-kubeconfig-mode=644 makes /etc/rancher/k3s/k3s.yaml readable by the
-# ssh user so 03-fetch-kubeconfig.sh can scp it without sudo gymnastics.
+# --cluster-init switches the datastore from the default SQLite to an
+# embedded etcd, which is a prerequisite for ever adding a second server
+# node later (SQLite can't be clustered). Costs nothing while single-node
+# and keeps the HA path open.
+# --write-kubeconfig-mode=644 makes /etc/rancher/k3s/k3s.yaml readable by
+# the ssh user so 03-fetch-kubeconfig.sh can scp it without sudo gymnastics.
 curl -sfL https://get.k3s.io | \
     INSTALL_K3S_VERSION="${K3S_VERSION}" \
-    INSTALL_K3S_EXEC="server --write-kubeconfig-mode=644" \
+    INSTALL_K3S_EXEC="server --cluster-init --write-kubeconfig-mode=644" \
     sh -
 
 # Wait for the API to become ready before declaring success.

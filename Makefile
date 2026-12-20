@@ -13,7 +13,7 @@ endif
 
 SSH_TARGET := $(SSH_USER)@$(HOST_IP)
 
-.PHONY: bootstrap kubeconfig apply status teardown local-up local-down lint
+.PHONY: bootstrap kubeconfig apply status teardown local-up local-down lint join-server join-agent
 
 bootstrap: ## Prepare the host and install k3s (runs scripts over SSH)
 	@test -n "$(HOST_IP)" || (echo "HOST_IP not set — copy .env.example to .env" && exit 1)
@@ -33,6 +33,27 @@ status: ## Show node, pod and service status
 
 teardown: ## Uninstall k3s on the host (destroys the cluster, keeps the OS)
 	ssh $(SSH_TARGET) 'sudo /usr/local/bin/k3s-uninstall.sh || true'
+
+# --- Adding nodes ---------------------------------------------------------
+# Both targets require NEW_HOST on the command line, e.g.
+#   make join-agent NEW_HOST=192.168.1.21
+# The node-token is fetched from the first server over SSH, then the join
+# script is piped to the new host. SSH_USER is assumed identical on both.
+
+K3S_URL := https://$(HOST_IP):6443
+FETCH_TOKEN := ssh $(SSH_TARGET) 'sudo cat /var/lib/rancher/k3s/server/node-token'
+
+join-server: ## Join another server node (control-plane HA). Requires NEW_HOST=<ip>
+	@test -n "$(NEW_HOST)" || (echo "NEW_HOST not set" && exit 1)
+	@token=$$($(FETCH_TOKEN)) && \
+		ssh $(SSH_USER)@$(NEW_HOST) "K3S_URL='$(K3S_URL)' K3S_TOKEN='$$token' bash -s" \
+		< bootstrap/04-join-server.sh
+
+join-agent: ## Join a worker node (workload HA). Requires NEW_HOST=<ip>
+	@test -n "$(NEW_HOST)" || (echo "NEW_HOST not set" && exit 1)
+	@token=$$($(FETCH_TOKEN)) && \
+		ssh $(SSH_USER)@$(NEW_HOST) "K3S_URL='$(K3S_URL)' K3S_TOKEN='$$token' bash -s" \
+		< bootstrap/05-join-agent.sh
 
 # --- Local testing (k3d on this machine) ----------------------------------
 # These targets are independent of HOST_IP / SSH_USER. They let you validate
