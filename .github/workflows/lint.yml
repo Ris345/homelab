@@ -1,0 +1,32 @@
+# Schema-validate manifests on every push and PR. Catches typos and
+# apiVersion/kind mistakes before they reach the cluster. Pinned action
+# versions keep the workflow reproducible.
+name: lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  manifests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install kubeconform
+        run: |
+          set -euo pipefail
+          # Pin to match the local toolchain in README. Bump both together.
+          VERSION=v0.6.7
+          curl -sSfL -o kubeconform.tar.gz \
+            "https://github.com/yannh/kubeconform/releases/download/${VERSION}/kubeconform-linux-amd64.tar.gz"
+          tar -xzf kubeconform.tar.gz kubeconform
+          sudo install -m 0755 kubeconform /usr/local/bin/kubeconform
+          kubeconform -v
+
+      - name: Lint manifests
+        run: make lint
