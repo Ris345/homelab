@@ -63,6 +63,13 @@ docs/          Architecture notes.
 Makefile       Thin wrapper around scripts and kubectl.
 ```
 
+## Secrets
+
+- Local: `.env` holds `HOST_IP` / `SSH_USER` and is gitignored.
+- CI: any secret referenced by a GitHub Actions workflow lives in the
+  repo's **Settings → Secrets and variables → Actions**, accessed via
+  `${{ secrets.NAME }}`. Never commit secret values to the workflow YAML.
+
 ## Scope
 
 In scope: cluster bootstrap, workload manifests, local parity for testing.
